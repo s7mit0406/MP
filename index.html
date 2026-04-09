@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiveCode - Pair Programming Platform</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="center-box">
+    <h2>💻 LiveCode</h2>
+    
+    <div style="text-align: center; margin-bottom: 30px; color: #8b949e;">
+        <p>Collaborate. Code. Create.</p>
+    </div>
+
+    <input type="text" id="username" placeholder="Enter your name" autofocus>
+    
+    <!-- TABS: Create vs Join -->
+    <div style="display: flex; gap: 10px; margin: 20px 0; border-bottom: 2px solid #30363d;">
+        <button id="tab-create" onclick="switchTab('create')" style="flex: 1; padding: 12px; background: #1f6feb; color: white; border: none; border-radius: 6px 6px 0 0; cursor: pointer; font-weight: 600;">+ Create New Room</button>
+        <button id="tab-join" onclick="switchTab('join')" style="flex: 1; padding: 12px; background: #0d1117; color: #8b949e; border: none; border-radius: 6px 6px 0 0; cursor: pointer; font-weight: 600;">🔗 Join Existing Room</button>
+    </div>
+
+    <!-- CREATE ROOM TAB -->
+    <div id="create-tab" style="display: block;">
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+            <input type="text" id="room" placeholder="Enter or generate room ID" style="flex: 1;">
+            <button onclick="generateRoom()" style="flex: 0; width: 120px; background: #1f6feb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">🎲 Generate</button>
+        </div>
+        <button onclick="join()" style="width: 100%; padding: 14px; background: linear-gradient(135deg, #238636 0%, #2ea043 100%); color: white; border: none; border-radius: 6px; font-size: 1.05em; font-weight: 600; cursor: pointer; margin-bottom: 10px;">Create & Join Room</button>
+    </div>
+
+    <!-- JOIN ROOM TAB -->
+    <div id="join-tab" style="display: none;">
+        <div style="margin-bottom: 15px;">
+            <label style="color: #8b949e; font-size: 0.9em; display: block; margin-bottom: 8px;">Enter Room Code or Paste Link:</label>
+            <input type="text" id="room-join" placeholder="e.g. ABC123 or https://yoursite.com?room=ABC123" style="width: 100%; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; margin-bottom: 10px;">
+        </div>
+        <button onclick="joinExistingRoom()" style="width: 100%; padding: 14px; background: linear-gradient(135deg, #238636 0%, #2ea043 100%); color: white; border: none; border-radius: 6px; font-size: 1.05em; font-weight: 600; cursor: pointer; margin-bottom: 10px;">Join Room</button>
+    </div>
+
+    <!-- INFO BOX -->
+    <div style="margin-top: 30px; padding: 20px; background: #0d1117; border-radius: 8px; border: 1px solid #30363d; text-align: left; font-size: 0.9em; color: #8b949e;">
+        <h4 style="color: #58a6ff; margin-bottom: 10px;">📖 How It Works:</h4>
+        <ul style="list-style: none; padding: 0;">
+            <li style="padding: 5px 0;">✓ <strong>Create Room</strong>: Generate a room code and share it</li>
+            <li style="padding: 5px 0;">✓ <strong>Join Room</strong>: Enter code shared by your teammate</li>
+            <li style="padding: 5px 0;">✓ <strong>Share Link</strong>: Copy room link from workspace</li>
+            <li style="padding: 5px 0;">✓ <strong>Code Together</strong>: Real-time collaboration!</li>
+        </ul>
+    </div>
+
+    <!-- RECENT ROOMS -->
+    <div id="recent-rooms" style="margin-top: 20px; padding: 15px; background: #161b22; border-radius: 8px; border: 1px solid #30363d; display: none;">
+        <h4 style="color: #58a6ff; margin-bottom: 10px; font-size: 0.9em;">🚀 Recent Rooms</h4>
+        <div id="recent-list" style="font-size: 0.85em;"></div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    // Initialize - check if joining from URL
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomFromUrl = urlParams.get('room');
+        
+        if (roomFromUrl) {
+            document.getElementById('room-join').value = roomFromUrl;
+            switchTab('join');
+        }
+
+        loadRecentRooms();
+    });
+
+    function switchTab(tab) {
+        const createTab = document.getElementById('create-tab');
+        const joinTab = document.getElementById('join-tab');
+        const tabCreateBtn = document.getElementById('tab-create');
+        const tabJoinBtn = document.getElementById('tab-join');
+
+        if (tab === 'create') {
+            createTab.style.display = 'block';
+            joinTab.style.display = 'none';
+            tabCreateBtn.style.background = '#1f6feb';
+            tabCreateBtn.style.color = 'white';
+            tabJoinBtn.style.background = '#0d1117';
+            tabJoinBtn.style.color = '#8b949e';
+        } else {
+            createTab.style.display = 'none';
+            joinTab.style.display = 'block';
+            tabCreateBtn.style.background = '#0d1117';
+            tabCreateBtn.style.color = '#8b949e';
+            tabJoinBtn.style.background = '#1f6feb';
+            tabJoinBtn.style.color = 'white';
+        }
+    }
+
+    function generateRoom(){
+        const room = Math.random().toString(36).substring(2, 8).toUpperCase();
+        document.getElementById("room").value = room;
+        document.getElementById("room").focus();
+    }
+
+    function join(){
+        const username = document.getElementById("username").value.trim();
+        const room = document.getElementById("room").value.trim();
+
+        if(!username){
+            alert("Please enter your name");
+            return;
+        }
+
+        if(!room){
+            alert("Please enter or generate a room ID");
+            return;
+        }
+
+        saveRecentRoom(room, username);
+        localStorage.setItem("username", username);
+        localStorage.setItem("room", room);
+        window.location.href = "workspace.html";
+    }
+
+    function joinExistingRoom(){
+        const username = document.getElementById("username").value.trim();
+        let room = document.getElementById("room-join").value.trim();
+
+        if(!username){
+            alert("Please enter your name");
+            return;
+        }
+
+        if(!room){
+            alert("Please enter a room code");
+            return;
+        }
+
+        // Extract room code from URL if pasted as full link
+        if(room.includes('room=')) {
+            room = room.split('room=')[1].split('&')[0];
+        }
+        // Extract just the code part
+        room = room.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+        if(room.length < 3) {
+            alert("Invalid room code");
+            return;
+        }
+
+        saveRecentRoom(room, username);
+        localStorage.setItem("username", username);
+        localStorage.setItem("room", room);
+        window.location.href = "workspace.html";
+    }
+
+    function saveRecentRoom(room, username) {
+        let recent = JSON.parse(localStorage.getItem('recentRooms') || '[]');
+        const exists = recent.find(r => r.room === room);
+        
+        if(!exists) {
+            recent.unshift({
+                room: room,
+                creator: username,
+                created: new Date().toLocaleString()
+            });
+            if(recent.length > 5) recent.pop();
+            localStorage.setItem('recentRooms', JSON.stringify(recent));
+        }
+    }
+
+    function loadRecentRooms() {
+        const recent = JSON.parse(localStorage.getItem('recentRooms') || '[]');
+        
+        if(recent.length > 0) {
+            const recentDiv = document.getElementById('recent-rooms');
+            const recentList = document.getElementById('recent-list');
+            
+            recentDiv.style.display = 'block';
+            recentList.innerHTML = '';
+
+            recent.forEach(room => {
+                const roomEl = document.createElement('div');
+                roomEl.style.cssText = 'padding: 8px; margin-bottom: 6px; background: #0d1117; border-radius: 4px; cursor: pointer; border: 1px solid #30363d; transition: all 0.3s;';
+                roomEl.onmouseover = () => roomEl.style.background = '#1f2937';
+                roomEl.onmouseout = () => roomEl.style.background = '#0d1117';
+                roomEl.onclick = () => {
+                    document.getElementById('room-join').value = room.room;
+                    switchTab('join');
+                };
+                roomEl.innerHTML = `
+                    <strong style="color: #58a6ff;">${room.room}</strong>
+                    <div style="color: #6e7681; font-size: 0.8em;">by ${room.creator}</div>
+                `;
+                recentList.appendChild(roomEl);
+            });
+        }
+    }
+
+    // Allow Enter key
+    document.addEventListener('keypress', function(e) {
+        if(e.key === 'Enter') {
+            const createTab = document.getElementById('create-tab');
+            if(createTab.style.display !== 'none') {
+                join();
+            } else {
+                joinExistingRoom();
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
